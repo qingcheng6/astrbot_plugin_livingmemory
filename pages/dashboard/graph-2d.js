@@ -178,6 +178,8 @@
     this._animProgress = 1; // 0→1 for position transitions
     this._needsRender = true;
     this._ambientMotion = false;
+    this._particleMotion = false;
+    this._lastParticleRender = -Infinity;
     this._instantLayout = false;
     this._layoutGeneration = 0; // 渐进式布局代数守卫
     this._lastLayoutSignature = null;
@@ -288,6 +290,8 @@
     this.renderer._nodesMap = this._nodeMap;
     var tier = this.renderer.configureData(nodes, edges);
     var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this._particleMotion = tier === 0 && !reduceMotion && nodes.length > 0 && edges.length > 0;
+    this._lastParticleRender = -Infinity;
     this._ambientMotion = tier === 0 && !reduceMotion &&
       nodes.length <= CFG.AMBIENT_NODE_LIMIT && edges.length <= CFG.AMBIENT_EDGE_LIMIT;
     this._instantLayout = tier >= 2 || reduceMotion;
@@ -499,14 +503,17 @@
     }
 
     // Keep inspection still, including forced labels below the normal label zoom.
-    // Stop the idle RAF loop too; pan, zoom, drag and hover explicitly wake it.
+    // Keep particle repainting independent of node drift and inspection state.
     var hoverId = this.interaction.getHoverId();
     var ambientMotion = this._ambientMotion &&
       this.renderer.viewport.scale <= CFG.NODE_LABEL_MIN_SCALE &&
       !this.renderer._selection && hoverId == null;
 
     /* Animate positions toward layout targets */
-    var dirty = this._needsRender;
+    var particleMotion = this._particleMotion && this.renderer.performanceTier === 0;
+    var frameTime = performance.now();
+    var particleFrame = particleMotion && frameTime - this._lastParticleRender >= 1000 / CFG.PARTICLE_FPS;
+    var dirty = this._needsRender || particleFrame;
     if (this._animProgress < 1) {
       dirty = true;
       this._animProgress = Math.min(1, this._animProgress + CFG.ANIM_SPEED);
@@ -553,10 +560,11 @@
       this.renderer.clear();
       var sel = this.renderer._selection;
       this.renderer.render(this._nodes, this._edges, this._nodeMap, sel, hoverId, this._layout, this._animProgress, this.interaction.getHoverType());
+      this._lastParticleRender = frameTime;
       this._needsRender = false;
     }
 
-    if (this._animProgress < 1 || ambientMotion) {
+    if (this._animProgress < 1 || ambientMotion || particleMotion) {
       var self = this;
       this._rafId = requestAnimationFrame(function() { self._tick(); });
     } else {

@@ -25,6 +25,7 @@
     PARTICLE_COUNT_HIGHLIGHT: 3,
     PARTICLE_SPEED: 0.12,
     PARTICLE_SIZE: 1.45,
+    PARTICLE_FPS: 30,
     /* Force-directed layout - optimized for natural clustering */
     FORCE_ITERATIONS: 400,
     FORCE_REPULSION: 1680,
